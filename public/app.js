@@ -35,7 +35,7 @@
     if (attrs) for (const [k, v] of Object.entries(attrs)) {
       if (v == null || v === false) continue;
       if (k === 'class') node.className += (node.className ? ' ' : '') + v;
-      else if (k === 'style') node.setAttribute('style', v);
+      else if (k === 'style') node.style.cssText = v;
       else node.setAttribute(k, v === true ? '' : String(v));
     }
     for (const c of children.flat(Infinity)) {
@@ -50,6 +50,29 @@
   const fmtSize = b => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} КБ` : `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} МБ`);
   const fmtNum = n => new Intl.NumberFormat('ru-RU').format(n);
   const fmtTime = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+  /* Report survives a reload of this tab (sessionStorage is per tab, cleared when the tab closes). */
+  const BASE_TITLE = document.title;
+  const REPORT_KEY = 'ipra_last_report';
+  function storeReport(r) { try { sessionStorage.setItem(REPORT_KEY, JSON.stringify(r)); } catch { /* quota */ } }
+  function loadStoredReport() { try { return JSON.parse(sessionStorage.getItem(REPORT_KEY) || 'null'); } catch { return null; } }
+  function clearReport() {
+    sessionStorage.removeItem(REPORT_KEY);
+    document.title = BASE_TITLE;
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  }
+  function openReport(r, push) {
+    renderReport(r);
+    const who = r && r.meta && r.meta.student ? str(r.meta.student) : '';
+    document.title = `Отчёт ИПРА${who ? ' — ' + who : ''}`;
+    if (push && location.hash !== '#report') history.pushState(null, '', '#report');
+    show('report');
+  }
+  window.addEventListener('beforeunload', e => { if (run) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('popstate', () => {
+    if (location.hash === '#report') { const r = loadStoredReport(); if (r) openReport(r, false); }
+    else if (current === 'report') { document.title = BASE_TITLE; show('upload'); }
+  });
 
   /* ---------------- screens ---------------- */
   let current = null;
@@ -128,6 +151,7 @@
   });
 
   $('#logout').addEventListener('click', async () => {
+    clearReport();
     abortRun();
     await logout();
     setWho('');
@@ -340,8 +364,8 @@
       clearInterval(me.timer); run = null;
       if (!result || !result.report) throw new RunError('Соединение прервалось до получения отчёта. Обычно помогает повторить попытку.');
       setStage('parse');
-      renderReport(result.report);
-      show('report');
+      if (!MOCK) storeReport(result.report);
+      openReport(result.report, true);
     } catch (err) {
       if (me.cancelled) return;
       clearInterval(me.timer); run = null;
@@ -389,6 +413,7 @@
   });
   $('#error-back').addEventListener('click', () => { setFile(null); show('upload'); });
   $('#again').addEventListener('click', () => {
+    clearReport();
     setFile(null);
     pdConfirm.checked = false; updateSubmit();
     $('#notes').value = '';
@@ -523,9 +548,9 @@
         el('div.timeline', tl.map(y => el(`div.year${str(y.issues) ? '.has-issue' : ''}`,
           el('div.year__head',
             el('h3.year__title', `${str(y.year)}-й год`),
-            str(y.dissertation_percent) ? el('span.year__pct', `Текст: ${str(y.dissertation_percent)}`) : null),
-          arr(y.stages).length ? el('ul.year__list', arr(y.stages).map(s => el('li', str(s)))) : null,
-          str(y.publications) ? el('p.year__pubs', el('span.year__k', 'Публикации'), str(y.publications)) : null,
+            str(y.dissertation_percent) ? el('span.year__pct', `Текст: ${str(y.dissertation_percent)}`) : null,
+            str(y.publications) ? el('p.year__pubs', el('span.year__k', 'Публикации'), str(y.publications)) : null),
+          el('ul.year__list', arr(y.stages).map(s => el('li', str(s)))),
           str(y.issues) ? el('p.year__issue', str(y.issues)) : null)))));
     }
 
@@ -552,16 +577,29 @@
           })) : el('p.sec__empty', 'Замечаний нет.'));
       })));
 
+    // typos
+    const typos = arr(r.typos).filter(t => t && str(t.quote));
+    if (typos.length) {
+      root.append(el('section.r-section',
+        el('h2.r-h', `Опечатки и описки (${typos.length})`),
+        el('table.typos',
+          el('thead', el('tr', el('th', 'Как написано'), el('th', 'Как надо'), el('th.typos__page', 'Стр.'))),
+          el('tbody', typos.map(t => el('tr',
+            el('td.typos__wrong', str(t.quote)),
+            el('td.typos__right', str(t.fix)),
+            el('td.typos__page', str(t.page).replace(/^с\.\s*/, ''))))))));
+    }
+
     // strengths / questions / fixes
     const lists = [
-      ['Сильные стороны', 'ul', r.strengths],
-      ['Вопросы аспиранту и руководителю', 'ul', r.questions],
       ['Что исправить в первую очередь', 'ol', r.fixes],
+      ['Вопросы аспиранту и руководителю', 'ul', r.questions],
+      ['Сильные стороны', 'ul', r.strengths],
     ].filter(([, , items]) => arr(items).length);
     if (lists.length) {
       root.append(el('section.r-section',
         el('h2.r-h', 'Итоги'),
-        el('div.cols-3', lists.map(([title, tag, items]) => el('div.listbox',
+        el('div.wrapup', lists.map(([title, tag, items]) => el('div.listbox',
           el('h3', title), el(tag, arr(items).map(i => el('li', str(i)))))))));
     }
 
@@ -625,7 +663,11 @@
       if (screen === 'login') { sessionStorage.removeItem('ipra_mock_auth'); show('login'); return; }
     }
     const s = await checkSession();
-    if (s && s.authenticated) { setWho(s.label); show('upload'); } else show('login');
+    if (s && s.authenticated) {
+      setWho(s.label);
+      const stored = location.hash === '#report' ? loadStoredReport() : null;
+      if (stored) openReport(stored, false); else { clearReport(); show('upload'); }
+    } else { clearReport(); show('login'); }
   }
   boot();
 })();

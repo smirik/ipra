@@ -14,4 +14,8 @@ bun test && npx tsc --noEmit
 ```
 
 ## Deploy
-Secrets (once): `npx wrangler secret put PASSWORDS` (`label:password,label2:password2`), `SESSION_SECRET` (random), `OPENROUTER_API_KEY`. Then `npx wrangler deploy`. Custom domain `ipra.smirik.com` is set in `wrangler.toml`.
+Push to `main` → GitHub Actions (`.github/workflows/deploy.yml`) runs typecheck, tests and a dry-run build, then `wrangler deploy`. Needs the repo secret `CLOUDFLARE_API_TOKEN` (Cloudflare token from the "Edit Cloudflare Workers" template); without it the deploy step is skipped with a warning. Manual deploy: `npx wrangler deploy`.
+
+Worker secrets (set once, kept in Cloudflare, not in git): `PASSWORDS` (`label:password,label2:password2`), `SESSION_SECRET` (random), `OPENROUTER_API_KEY`. Custom domain `ipra.smirik.com` is set in `wrangler.toml`.
+
+Examples for demos (fictional, no personal data): `docs/examples/`.

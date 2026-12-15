@@ -32,8 +32,10 @@ export const CONTEXTS: Record<string, string> = {
   predefense: "Финальная проверка перед защитой",
 };
 
+const SECURITY_HEADERS = { "x-content-type-options": "nosniff", "cache-control": "no-store", "referrer-policy": "no-referrer" };
+
 const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", ...SECURITY_HEADERS, ...headers } });
 
 const now = () => Math.floor(Date.now() / 1000);
 const clientIp = (req: Request) => req.headers.get("cf-connecting-ip") || "local";
@@ -167,7 +169,7 @@ async function analyze(req: Request, env: Env, ctx: ExecutionContext): Promise<R
   };
   ctx.waitUntil(run());
   return new Response(readable, {
-    headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" },
+    headers: { "content-type": "text/event-stream; charset=utf-8", ...SECURITY_HEADERS, "x-accel-buffering": "no" },
   });
 }
 

@@ -1,54 +1,169 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["is_ipra", "meta", "verdict", "counts", "scores", "sections", "timeline", "strengths", "questions", "fixes", "letter_paragraph"],
+  "required": [
+    "is_ipra",
+    "meta",
+    "verdict",
+    "counts",
+    "scores",
+    "sections",
+    "timeline",
+    "typos",
+    "strengths",
+    "questions",
+    "fixes",
+    "letter_paragraph"
+  ],
   "properties": {
-    "is_ipra": {"type": "boolean", "description": "false, если загруженный документ не является ИПРА"},
+    "is_ipra": {
+      "type": "boolean",
+      "description": "false, если загруженный документ не является ИПРА"
+    },
     "meta": {
-      "type": "object", "additionalProperties": false,
-      "required": ["student", "topic", "specialty", "supervisor", "duration", "context", "document_quality", "document_notes"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "student",
+        "topic",
+        "specialty",
+        "supervisor",
+        "duration",
+        "context",
+        "document_quality",
+        "document_notes"
+      ],
       "properties": {
-        "student": {"type": "string"},
-        "topic": {"type": "string"},
-        "specialty": {"type": "string", "description": "код и название, напр. 5.3.1. Общая психология..."},
-        "supervisor": {"type": "string"},
-        "duration": {"type": "string", "description": "срок обучения и текущий год, напр. 3 года, 1-й год"},
-        "context": {"type": "string", "description": "контекст проверки словами"},
-        "document_quality": {"type": "string", "enum": ["good", "partial", "poor"]},
-        "document_notes": {"type": "string", "description": "проблемы распознавания, нечитаемые места; пусто, если всё хорошо"}
+        "student": {
+          "type": "string"
+        },
+        "topic": {
+          "type": "string"
+        },
+        "specialty": {
+          "type": "string",
+          "description": "код и название, напр. 5.3.1. Общая психология..."
+        },
+        "supervisor": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "string",
+          "description": "срок обучения и текущий год, напр. 3 года, 1-й год"
+        },
+        "context": {
+          "type": "string",
+          "description": "контекст проверки словами"
+        },
+        "document_quality": {
+          "type": "string",
+          "enum": [
+            "good",
+            "partial",
+            "poor"
+          ]
+        },
+        "document_notes": {
+          "type": "string",
+          "description": "проблемы распознавания, нечитаемые места; пусто, если всё хорошо"
+        }
       }
     },
     "verdict": {
-      "type": "object", "additionalProperties": false,
-      "required": ["code", "title", "summary", "main_reason"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "title",
+        "summary",
+        "main_reason"
+      ],
       "properties": {
-        "code": {"type": "string", "enum": ["approve", "approve_with_remarks", "revise"]},
-        "title": {"type": "string", "description": "УТВЕРДИТЬ / УТВЕРДИТЬ С ЗАМЕЧАНИЯМИ / ВЕРНУТЬ НА ДОРАБОТКУ"},
-        "summary": {"type": "string", "description": "один абзац: решение и главные доводы"},
-        "main_reason": {"type": "string", "description": "одна фраза"}
+        "code": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "approve_with_remarks",
+            "revise"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "description": "УТВЕРДИТЬ / УТВЕРДИТЬ С ЗАМЕЧАНИЯМИ / ВЕРНУТЬ НА ДОРАБОТКУ"
+        },
+        "summary": {
+          "type": "string",
+          "description": "один абзац: решение и главные доводы"
+        },
+        "main_reason": {
+          "type": "string",
+          "description": "одна фраза"
+        }
       }
     },
     "counts": {
-      "type": "object", "additionalProperties": false,
-      "required": ["critical", "warning", "info"],
-      "properties": {"critical": {"type": "integer"}, "warning": {"type": "integer"}, "info": {"type": "integer"}}
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "critical",
+        "warning",
+        "info"
+      ],
+      "properties": {
+        "critical": {
+          "type": "integer"
+        },
+        "warning": {
+          "type": "integer"
+        },
+        "info": {
+          "type": "integer"
+        }
+      }
     },
     "scores": {
-      "type": "object", "additionalProperties": false,
-      "required": ["formal", "chronology", "science", "components"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "formal",
+        "chronology",
+        "science",
+        "components"
+      ],
       "properties": {
-        "formal": {"type": "integer", "description": "0-100"},
-        "chronology": {"type": "integer", "description": "0-100"},
-        "science": {"type": "integer", "description": "0-100"},
+        "formal": {
+          "type": "integer",
+          "description": "0-100"
+        },
+        "chronology": {
+          "type": "integer",
+          "description": "0-100"
+        },
+        "science": {
+          "type": "integer",
+          "description": "0-100"
+        },
         "components": {
           "type": "array",
           "items": {
-            "type": "object", "additionalProperties": false,
-            "required": ["name", "score", "comment"],
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "score",
+              "comment"
+            ],
             "properties": {
-              "name": {"type": "string", "description": "Актуальность / Новизна / Ожидаемые результаты / Логическая согласованность / Методическая реализуемость / Научный стиль"},
-              "score": {"type": "integer"},
-              "comment": {"type": "string"}
+              "name": {
+                "type": "string",
+                "description": "Актуальность / Новизна / Ожидаемые результаты / Логическая согласованность / Методическая реализуемость / Научный стиль"
+              },
+              "score": {
+                "type": "integer"
+              },
+              "comment": {
+                "type": "string"
+              }
             }
           }
         }
@@ -58,26 +173,80 @@
       "type": "array",
       "description": "ровно три раздела: formal, chronology, science",
       "items": {
-        "type": "object", "additionalProperties": false,
-        "required": ["id", "title", "score", "summary", "findings"],
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "score",
+          "summary",
+          "findings"
+        ],
         "properties": {
-          "id": {"type": "string", "enum": ["formal", "chronology", "science"]},
-          "title": {"type": "string"},
-          "score": {"type": "integer"},
-          "summary": {"type": "string"},
+          "id": {
+            "type": "string",
+            "enum": [
+              "formal",
+              "chronology",
+              "science"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "score": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          },
           "findings": {
             "type": "array",
             "items": {
-              "type": "object", "additionalProperties": false,
-              "required": ["code", "severity", "title", "description", "quote", "page", "fix"],
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "severity",
+                "title",
+                "description",
+                "quote",
+                "page",
+                "fix"
+              ],
               "properties": {
-                "code": {"type": "string", "description": "код критерия, напр. A6, T3, NV1"},
-                "severity": {"type": "string", "enum": ["critical", "warning", "info"]},
-                "title": {"type": "string", "description": "короткая формулировка проблемы"},
-                "description": {"type": "string", "description": "почему это проблема"},
-                "quote": {"type": "string", "description": "цитата из документа или пусто"},
-                "page": {"type": "string", "description": "страница, напр. с. 4, или пусто"},
-                "fix": {"type": "string", "description": "как исправить"}
+                "code": {
+                  "type": "string",
+                  "description": "код критерия, напр. A6, T3, NV1"
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "critical",
+                    "warning",
+                    "info"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "description": "короткая формулировка проблемы"
+                },
+                "description": {
+                  "type": "string",
+                  "description": "почему это проблема"
+                },
+                "quote": {
+                  "type": "string",
+                  "description": "цитата из документа или пусто"
+                },
+                "page": {
+                  "type": "string",
+                  "description": "страница, напр. с. 4, или пусто"
+                },
+                "fix": {
+                  "type": "string",
+                  "description": "как исправить"
+                }
               }
             }
           }
@@ -88,20 +257,91 @@
       "type": "array",
       "description": "по одному элементу на год обучения, как в плане",
       "items": {
-        "type": "object", "additionalProperties": false,
-        "required": ["year", "stages", "publications", "dissertation_percent", "issues"],
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "year",
+          "stages",
+          "publications",
+          "dissertation_percent",
+          "issues"
+        ],
         "properties": {
-          "year": {"type": "integer"},
-          "stages": {"type": "array", "items": {"type": "string"}, "description": "ключевые этапы со сроками"},
-          "publications": {"type": "string", "description": "что запланировано, напр. 1 статья ВАК к июню 2028"},
-          "dissertation_percent": {"type": "string", "description": "как в плане, напр. 30% (прирост) или 70% (накопительно)"},
-          "issues": {"type": "string", "description": "проблема этого года одной фразой или пусто"}
+          "year": {
+            "type": "integer"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "ключевые этапы со сроками"
+          },
+          "publications": {
+            "type": "string",
+            "description": "что запланировано, напр. 1 статья ВАК к июню 2028"
+          },
+          "dissertation_percent": {
+            "type": "string",
+            "description": "как в плане, напр. 30% (прирост) или 70% (накопительно)"
+          },
+          "issues": {
+            "type": "string",
+            "description": "проблема этого года одной фразой или пусто"
+          }
         }
       }
     },
-    "strengths": {"type": "array", "items": {"type": "string"}},
-    "questions": {"type": "array", "items": {"type": "string"}, "description": "вопросы аспиранту и руководителю"},
-    "fixes": {"type": "array", "items": {"type": "string"}, "description": "что исправить, по приоритету"},
-    "letter_paragraph": {"type": "string", "description": "абзац для письма в научную комиссию: решение и доводы"}
+    "strengths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "вопросы аспиранту и руководителю"
+    },
+    "fixes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "что исправить, по приоритету"
+    },
+    "letter_paragraph": {
+      "type": "string",
+      "description": "абзац для письма в научную комиссию: решение и доводы"
+    },
+    "typos": {
+      "type": "array",
+      "description": "Every typo, misspelling, doubled word, punctuation slip or inconsistent spelling (names, titles, dates) found in the document",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "quote",
+          "fix",
+          "page"
+        ],
+        "properties": {
+          "quote": {
+            "type": "string",
+            "description": "Exact fragment as written, with 1-3 words of context"
+          },
+          "fix": {
+            "type": "string",
+            "description": "The same fragment corrected"
+          },
+          "page": {
+            "type": "string",
+            "description": "Page, e.g. 'с. 2', or empty"
+          }
+        }
+      }
+    }
   }
 }

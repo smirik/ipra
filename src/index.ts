@@ -24,10 +24,7 @@ export interface Env {
 const MAX_BYTES = 20 * 1024 * 1024;
 const MAX_BODY = MAX_BYTES + 64 * 1024; // file plus form fields
 const ALLOWED_ORIGINS = ["https://ipra.smirik.com", "http://localhost:8787", "http://localhost:8788"];
-const DEFAULT_MODEL = "anthropic/claude-opus-5.5";
-// Labels allowed to pick another model per request (to compare quality and cost).
-const MODEL_TESTERS = ["komissiya"];
-const TEST_MODELS = ["anthropic/claude-opus-5.5", "anthropic/claude-sonnet-5.5", "anthropic/claude-haiku-5.5", "google/gemini-3.5-flash", "openai/gpt-6.2-sol"];
+const DEFAULT_MODEL = "anthropic/claude-sonnet-5.5";
 
 export const CONTEXTS: Record<string, string> = {
   new: "Новый ИПРА (первичное утверждение, 1-й год)",
@@ -100,9 +97,8 @@ async function analyze(req: Request, env: Env, ctx: ExecutionContext): Promise<R
   if (!CONTEXTS[context]) return json({ error: "Неизвестный контекст проверки" }, 400);
   const year = String(form.get("year") || "").replace(/[^1-4]/g, "").slice(0, 1);
   const notes = String(form.get("notes") || "").slice(0, 4000);
-  const asked = String(form.get("model") || "");
-  const model = MODEL_TESTERS.includes(label) && TEST_MODELS.includes(asked) ? asked : env.OPENROUTER_MODEL || DEFAULT_MODEL;
-  const effort = MODEL_TESTERS.includes(label) && ["low", "medium", "high"].includes(String(form.get("effort"))) ? String(form.get("effort")) : env.REASONING_EFFORT || "medium";
+  const model = env.OPENROUTER_MODEL || DEFAULT_MODEL;
+  const effort = env.REASONING_EFFORT || "medium";
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = detectKind(file.name, bytes);
   if (!kind) return json({ error: "Поддерживаются только PDF и DOCX" }, 415);
@@ -181,7 +177,6 @@ async function analyze(req: Request, env: Env, ctx: ExecutionContext): Promise<R
         console.error("bad model output", out.length);
         throw new UserError("Не удалось разобрать ответ модели. Попробуйте ещё раз.");
       }
-      if (usage && MODEL_TESTERS.includes(label)) await send("usage", { model, effort, ...(usage as object) });
       await send("report", coerce(SCHEMA as object, report));
     } catch (e) {
       if (!(e instanceof UserError)) console.error("analyze failed", (e as Error)?.name, String((e as Error)?.message || "").slice(0, 200));

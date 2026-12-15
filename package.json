@@ -1,0 +1,13 @@
+{
+  "name": "ipra",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": { "fflate": "^0.8.2" },
+  "devDependencies": { "wrangler": "^4.50.0", "@cloudflare/workers-types": "^4.20251201.0", "typescript": "^5.9.0" }
+}

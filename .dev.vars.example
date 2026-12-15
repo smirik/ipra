@@ -1,0 +1,3 @@
+PASSWORDS=demo:change-me
+SESSION_SECRET=any-long-random-string
+OPENROUTER_API_KEY=sk-or-...

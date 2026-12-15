@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Проверка ИПРА</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-product>
+<header class="appbar" id="appbar">
+  <div class="appbar__inner">
+    <div class="brand">
+      <span class="brand__mark" aria-hidden="true">И</span>
+      <span class="brand__text">
+        <span class="brand__name">Проверка ИПРА</span>
+        <span class="brand__sub">Научная комиссия по психологическим наукам СПбГУ</span>
+      </span>
+    </div>
+    <nav class="appbar__nav" id="appnav" hidden>
+      <span class="appbar__who" id="who"></span>
+      <button type="button" class="link" id="logout">Выйти</button>
+    </nav>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+
+  <!-- 1. Вход -->
+  <section class="screen screen--narrow" data-screen="login" hidden>
+    <div class="card">
+      <h1 class="h1">Вход</h1>
+      <p class="lead">Сервис проверяет индивидуальный план работы аспиранта до рассмотрения на научной комиссии. Пароль выдаёт секретарь комиссии.</p>
+      <form id="login-form" class="stack" novalidate>
+        <div class="field">
+          <label class="field__label" for="password">Пароль</label>
+          <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <p class="alert alert--error" id="login-error" role="alert" hidden></p>
+        <button class="btn btn--primary btn--block" type="submit" id="login-submit">Войти</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- 2. Загрузка -->
+  <section class="screen screen--form" data-screen="upload" hidden>
+    <div class="page-head">
+      <h1 class="h1">Новая проверка</h1>
+      <p class="lead">Загрузите ИПРА и укажите, по какому поводу план рассматривается. Отчёт будет готов через 1–4 минуты.</p>
+    </div>
+    <form id="upload-form" class="card stack-lg" novalidate>
+      <div class="field">
+        <span class="field__label" id="file-label">Файл плана</span>
+        <div class="drop" id="drop" tabindex="0" role="button" aria-labelledby="file-label" aria-describedby="file-hint">
+          <input type="file" id="file" name="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+          <div class="drop__empty" id="drop-empty">
+            <svg class="drop__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="drop__title">Перетащите файл сюда или <span class="drop__link">выберите на компьютере</span></span>
+            <span class="drop__hint" id="file-hint">PDF (в том числе скан) или DOCX, до 20 МБ</span>
+          </div>
+          <div class="filechip" id="filechip" hidden>
+            <span class="filechip__type" id="file-type">PDF</span>
+            <span class="filechip__body">
+              <span class="filechip__name" id="file-name" data-clip-ok></span>
+              <span class="filechip__size" id="file-size"></span>
+            </span>
+            <button type="button" class="link" id="file-remove">Убрать</button>
+          </div>
+        </div>
+        <p class="alert alert--error" id="file-error" role="alert" hidden></p>
+      </div>
+
+      <div class="notice" id="pd-notice">
+        <svg class="notice__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.4 3.4 8.3 8 9 4.6-.7 8-4.6 8-9V6l-8-3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 8v5m0 3v.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <p class="notice__text">Перед загрузкой удалите из документа персональные данные (паспортные данные, СНИЛС, телефоны, адреса, e-mail; подписи — по желанию). Ответственность за содержимое загружаемого файла несёт пользователь. Файл передаётся на анализ языковой модели и не сохраняется на сервере.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label class="field__label" for="context">Повод проверки</label>
+          <select class="input select" id="context" name="context" required>
+            <option value="new">Новый план, 1-й год</option>
+            <option value="topic_change">Смена или уточнение темы</option>
+            <option value="academic_leave">Выход из академического отпуска</option>
+            <option value="annual">Ежегодная аттестация</option>
+            <option value="resubmission">Повторная подача после возврата</option>
+            <option value="predefense">Перед защитой</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__label" for="year">Год обучения <span class="field__opt">необязательно</span></label>
+          <select class="input select" id="year" name="year">
+            <option value="">Не указан</option>
+            <option value="1">1-й год</option>
+            <option value="2">2-й год</option>
+            <option value="3">3-й год</option>
+            <option value="4">4-й год</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="notes">Комментарий для проверки <span class="field__opt">необязательно</span></label>
+        <textarea class="input textarea" id="notes" name="notes" rows="3" maxlength="4000" placeholder="Например: что комиссия просила исправить в прошлый раз"></textarea>
+      </div>
+
+      <div class="formfoot">
+        <label class="check">
+          <input type="checkbox" id="pd-confirm" name="pd_confirm">
+          <span>Я удалил(а) персональные данные из документа</span>
+        </label>
+        <button class="btn btn--primary" type="submit" id="analyze-submit" disabled>Проверить план</button>
+      </div>
+      <p class="formfoot__why" id="submit-why" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <!-- 3. Ход проверки -->
+  <section class="screen screen--narrow" data-screen="progress" hidden>
+    <div class="card">
+      <p class="eyebrow">Идёт проверка</p>
+      <h1 class="h2" id="progress-file">Файл</h1>
+      <ol class="stages" id="stages">
+        <li class="stage" data-stage="upload"><span class="stage__dot" aria-hidden="true"></span><span class="stage__label">Загрузка файла</span></li>
+        <li class="stage" data-stage="extract"><span class="stage__dot" aria-hidden="true"></span><span class="stage__label">Чтение документа</span></li>
+        <li class="stage" data-stage="model"><span class="stage__dot" aria-hidden="true"></span><span class="stage__label">Анализ плана</span></li>
+        <li class="stage" data-stage="parse"><span class="stage__dot" aria-hidden="true"></span><span class="stage__label">Сборка отчёта</span></li>
+      </ol>
+      <div class="live" aria-live="polite">
+        <p class="live__msg" id="progress-msg">Отправляю файл…</p>
+        <div class="meter" aria-hidden="true"><span class="meter__fill" id="meter"></span></div>
+        <p class="live__stats"><span id="elapsed">0:00</span><span class="live__sep" aria-hidden="true">·</span><span id="chars">ожидаю ответ модели</span></p>
+      </div>
+      <p class="calm">Проверка обычно занимает 1–4 минуты, это нормально: модель читает весь план и сверяет его с требованиями. Не закрывайте вкладку.</p>
+      <div class="actions">
+        <button type="button" class="btn btn--ghost" id="cancel">Отменить</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Ошибка -->
+  <section class="screen screen--narrow" data-screen="error" hidden>
+    <div class="card">
+      <p class="eyebrow eyebrow--error">Проверка не завершена</p>
+      <h1 class="h2" id="error-title">Не удалось проверить план</h1>
+      <p class="body" id="error-msg"></p>
+      <div class="actions">
+        <button type="button" class="btn btn--primary" id="retry">Повторить</button>
+        <button type="button" class="btn btn--ghost" id="error-back">Выбрать другой файл</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Отчёт -->
+  <section class="screen screen--report" data-screen="report" hidden>
+    <div class="toolbar no-print">
+      <button type="button" class="btn btn--ghost" id="again">← Проверить другой файл</button>
+      <button type="button" class="btn btn--primary" id="print">Скачать PDF</button>
+    </div>
+    <article class="report" id="report"></article>
+  </section>
+
+</main>
+<script src="app.js"></script>
+</body>
+</html>

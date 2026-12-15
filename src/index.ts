@@ -25,6 +25,9 @@ const MAX_BYTES = 20 * 1024 * 1024;
 const MAX_BODY = MAX_BYTES + 64 * 1024; // file plus form fields
 const ALLOWED_ORIGINS = ["https://ipra.smirik.com", "http://localhost:8787", "http://localhost:8788"];
 const DEFAULT_MODEL = "anthropic/claude-opus-5.5";
+// Labels allowed to pick another model per request (to compare quality and cost).
+const MODEL_TESTERS = ["komissiya"];
+const TEST_MODELS = ["anthropic/claude-opus-5.5", "anthropic/claude-sonnet-5.5", "anthropic/claude-haiku-5.5", "google/gemini-3.5-flash", "openai/gpt-6.2-sol"];
 
 export const CONTEXTS: Record<string, string> = {
   new: "Новый ИПРА (первичное утверждение, 1-й год)",
@@ -97,6 +100,9 @@ async function analyze(req: Request, env: Env, ctx: ExecutionContext): Promise<R
   if (!CONTEXTS[context]) return json({ error: "Неизвестный контекст проверки" }, 400);
   const year = String(form.get("year") || "").replace(/[^1-4]/g, "").slice(0, 1);
   const notes = String(form.get("notes") || "").slice(0, 4000);
+  const asked = String(form.get("model") || "");
+  const model = MODEL_TESTERS.includes(label) && TEST_MODELS.includes(asked) ? asked : env.OPENROUTER_MODEL || DEFAULT_MODEL;
+  const effort = MODEL_TESTERS.includes(label) && ["low", "medium", "high"].includes(String(form.get("effort"))) ? String(form.get("effort")) : env.REASONING_EFFORT || "medium";
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = detectKind(file.name, bytes);
   if (!kind) return json({ error: "Поддерживаются только PDF и DOCX" }, 415);
@@ -132,10 +138,11 @@ async function analyze(req: Request, env: Env, ctx: ExecutionContext): Promise<R
           "x-title": "IPRA check",
         },
         body: JSON.stringify({
-          model: env.OPENROUTER_MODEL || DEFAULT_MODEL,
+          model,
+          usage: { include: true },
           stream: true,
           max_tokens: 24000,
-          reasoning: { effort: env.REASONING_EFFORT || "medium" },
+          reasoning: { effort },
           provider: { data_collection: "deny", require_parameters: true },
           plugins: [{ id: "file-parser", pdf: { engine: "native" } }],
           response_format: { type: "json_schema", json_schema: { name: "ipra_report", strict: true, schema: SCHEMA } },
@@ -156,6 +163,7 @@ async function analyze(req: Request, env: Env, ctx: ExecutionContext): Promise<R
       const dec = new TextDecoder();
       reader = upstream.body.getReader();
       let out = "";
+      let usage: unknown = null;
       let last = 0;
       for (;;) {
         const { value, done } = await reader.read();
@@ -163,6 +171,7 @@ async function analyze(req: Request, env: Env, ctx: ExecutionContext): Promise<R
         for (const d of parser.push(dec.decode(value, { stream: true }))) {
           if (d.error) { console.error("openrouter stream error", String(d.error).slice(0, 200)); throw new UserError("Сервис анализа прервал ответ. Попробуйте ещё раз."); }
           if (d.content) out += d.content;
+          if (d.usage) { usage = d.usage; console.log("usage", model, JSON.stringify(d.usage)); }
         }
         if (Date.now() - last > 1000) { last = Date.now(); await send("progress", { chars: out.length }); }
       }
@@ -172,6 +181,7 @@ async function analyze(req: Request, env: Env, ctx: ExecutionContext): Promise<R
         console.error("bad model output", out.length);
         throw new UserError("Не удалось разобрать ответ модели. Попробуйте ещё раз.");
       }
+      if (usage && MODEL_TESTERS.includes(label)) await send("usage", { model, effort, ...(usage as object) });
       await send("report", coerce(SCHEMA as object, report));
     } catch (e) {
       if (!(e instanceof UserError)) console.error("analyze failed", (e as Error)?.name, String((e as Error)?.message || "").slice(0, 200));

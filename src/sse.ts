@@ -1,5 +1,5 @@
 // Incremental parser for OpenRouter's SSE stream (OpenAI-compatible chat completions).
-export type SseDelta = { content?: string; error?: string; done?: boolean };
+export type SseDelta = { content?: string; error?: string; done?: boolean; usage?: { cost?: number; prompt_tokens?: number; completion_tokens?: number } };
 
 export class SseParser {
   private buf = "";
@@ -18,6 +18,7 @@ export class SseParser {
         if (j.error) { out.push({ error: j.error.message || JSON.stringify(j.error) }); continue; }
         const c = j.choices?.[0]?.delta?.content;
         if (typeof c === "string" && c) out.push({ content: c });
+        if (j.usage) out.push({ usage: { cost: j.usage.cost, prompt_tokens: j.usage.prompt_tokens, completion_tokens: j.usage.completion_tokens } });
         const fr = j.choices?.[0]?.finish_reason;
         if (fr === "error") out.push({ error: "Модель вернула ошибку" });
       } catch {

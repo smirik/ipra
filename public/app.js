@@ -252,7 +252,7 @@
   function onProgress(chars) {
     if (!Number.isFinite(chars)) return;
     setStage('model');
-    $('#chars').textContent = `модель написала ${fmtNum(chars)} знаков`;
+    $('#chars').textContent = chars > 0 ? `модель написала ${fmtNum(chars)} знаков` : 'модель читает и обдумывает план';
     const pct = Math.min(95, 10 + (chars / EXPECTED_CHARS) * 85);
     $('#meter').style.width = pct.toFixed(1) + '%';
   }

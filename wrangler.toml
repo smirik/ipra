@@ -1,5 +1,6 @@
 name = "ipra"
 main = "src/index.ts"
+account_id = "6b77451646bd2df9aa4f55f0c4e27e68"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 

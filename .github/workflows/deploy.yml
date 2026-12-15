@@ -14,7 +14,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # The repo uses SHA-256 object IDs, which actions/checkout cannot fetch by commit; clone the ref instead.
+      - name: Checkout
+        run: git clone --depth=1 --branch "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -34,7 +36,9 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      # The repo uses SHA-256 object IDs, which actions/checkout cannot fetch by commit; clone the ref instead.
+      - name: Checkout
+        run: git clone --depth=1 --branch "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
       - uses: actions/setup-node@v4
         with:
           node-version: 22

@@ -45,9 +45,20 @@ export function documentXmlToText(xml: string): string {
     .trim();
 }
 
+const MAX_XML_BYTES = 8 * 1024 * 1024; // a 100-page plan is well under 2 MB of XML
+
 export function docxToText(bytes: Uint8Array): string {
-  const files = unzipSync(bytes, { filter: (f) => f.name === "word/document.xml" });
+  let tooBig = false;
+  const files = unzipSync(bytes, {
+    filter: (f) => {
+      if (f.name !== "word/document.xml") return false;
+      if (f.originalSize > MAX_XML_BYTES) { tooBig = true; return false; }
+      return true;
+    },
+  });
+  if (tooBig) throw new Error("документ слишком большой");
   const doc = files["word/document.xml"];
   if (!doc) throw new Error("В файле DOCX нет word/document.xml");
+  if (doc.length > MAX_XML_BYTES) throw new Error("документ слишком большой");
   return documentXmlToText(strFromU8(doc));
 }

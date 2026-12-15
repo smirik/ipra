@@ -54,7 +54,7 @@ export const SESSION_COOKIE = "ipra_session";
 export const SESSION_TTL_SEC = 60 * 60 * 24 * 7;
 
 export async function makeSession(secret: string, label: string, nowSec: number): Promise<string> {
-  const payload = `${encodeURIComponent(label)}.${nowSec + SESSION_TTL_SEC}`;
+  const payload = `${encodeURIComponent(label).replace(/\./g, "%2E")}.${nowSec + SESSION_TTL_SEC}`;
   return `${payload}.${await hmac(secret, payload)}`;
 }
 

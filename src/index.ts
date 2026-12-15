@@ -2,6 +2,7 @@ import PROMPT from "./prompt.md";
 import SCHEMA from "../docs/report.schema.json";
 import { docxToText } from "./docx";
 import { SseParser, extractJson } from "./sse";
+import { coerce } from "./coerce";
 import {
   parsePasswords, matchPassword, makeSession, verifySession, readCookie, sessionCookie,
   SESSION_COOKIE, SESSION_TTL_SEC,
@@ -21,6 +22,8 @@ export interface Env {
 }
 
 const MAX_BYTES = 20 * 1024 * 1024;
+const MAX_BODY = MAX_BYTES + 64 * 1024; // file plus form fields
+const ALLOWED_ORIGINS = ["https://ipra.smirik.com", "http://localhost:8787", "http://localhost:8788"];
 const DEFAULT_MODEL = "anthropic/claude-opus-5.5";
 
 export const CONTEXTS: Record<string, string> = {
@@ -36,6 +39,8 @@ const SECURITY_HEADERS = { "x-content-type-options": "nosniff", "cache-control":
 
 const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", ...SECURITY_HEADERS, ...headers } });
+
+class UserError extends Error {}
 
 const now = () => Math.floor(Date.now() / 1000);
 const clientIp = (req: Request) => req.headers.get("cf-connecting-ip") || "local";
@@ -77,6 +82,10 @@ async function analyze(req: Request, env: Env, ctx: ExecutionContext): Promise<R
   if (env.ANALYZE_LIMITER && !(await env.ANALYZE_LIMITER.limit({ key: label + ":" + clientIp(req) })).success)
     return json({ error: "Слишком много проверок подряд, подождите минуту" }, 429);
   if (!env.OPENROUTER_API_KEY) return json({ error: "Сервер не настроен: нет ключа OpenRouter" }, 500);
+  const len = Number(req.headers.get("content-length") || "0");
+  if (!len) return json({ error: "Не удалось прочитать форму" }, 411);
+  if (len > MAX_BODY) return json({ error: "Файл больше 20 МБ" }, 413);
+  if (!(req.headers.get("content-type") || "").startsWith("multipart/form-data")) return json({ error: "Не удалось прочитать форму" }, 415);
 
   let form: FormData;
   try { form = await req.formData(); } catch { return json({ error: "Не удалось прочитать форму" }, 400); }
@@ -97,14 +106,15 @@ async function analyze(req: Request, env: Env, ctx: ExecutionContext): Promise<R
   const enc = new TextEncoder();
   const send = (event: string, data: unknown) => writer.write(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
 
+  let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   const run = async () => {
     try {
       await send("status", { stage: "extract", message: "Читаю документ…" });
       let content: unknown[];
       if (kind === "docx") {
         let text: string;
-        try { text = docxToText(bytes); } catch (e) { throw new Error("Не удалось прочитать DOCX: " + (e as Error).message); }
-        if (text.length < 200) throw new Error("В DOCX почти нет текста. Если это скан, загрузите PDF.");
+        try { text = docxToText(bytes); } catch (e) { throw new UserError("Не удалось прочитать DOCX: " + (e as Error).message); }
+        if (text.length < 200) throw new UserError("В DOCX почти нет текста. Если это скан, загрузите PDF.");
         content = [{ type: "text", text: buildUserText(context, year, notes, text.slice(0, 200_000)) }];
       } else {
         content = [
@@ -126,7 +136,7 @@ async function analyze(req: Request, env: Env, ctx: ExecutionContext): Promise<R
           stream: true,
           max_tokens: 24000,
           reasoning: { effort: env.REASONING_EFFORT || "medium" },
-          provider: { data_collection: "deny" },
+          provider: { data_collection: "deny", require_parameters: true },
           plugins: [{ id: "file-parser", pdf: { engine: "native" } }],
           response_format: { type: "json_schema", json_schema: { name: "ipra_report", strict: true, schema: SCHEMA } },
           messages: [
@@ -137,19 +147,21 @@ async function analyze(req: Request, env: Env, ctx: ExecutionContext): Promise<R
       });
       if (!upstream.ok || !upstream.body) {
         const t = await upstream.text().catch(() => "");
-        console.error("openrouter error", upstream.status, t.slice(0, 1000));
-        throw new Error(`Сервис анализа не ответил (код ${upstream.status}). Попробуйте позже или сообщите администратору.`);
+        let code = "";
+        try { code = String(JSON.parse(t)?.error?.message || "").slice(0, 200); } catch { /* not JSON */ }
+        console.error("openrouter error", upstream.status, code);
+        throw new UserError(`Сервис анализа не ответил (код ${upstream.status}). Попробуйте позже или сообщите администратору.`);
       }
       const parser = new SseParser();
       const dec = new TextDecoder();
-      const reader = upstream.body.getReader();
+      reader = upstream.body.getReader();
       let out = "";
       let last = 0;
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
         for (const d of parser.push(dec.decode(value, { stream: true }))) {
-          if (d.error) { console.error("openrouter stream error", d.error); throw new Error("Сервис анализа прервал ответ. Попробуйте ещё раз."); }
+          if (d.error) { console.error("openrouter stream error", String(d.error).slice(0, 200)); throw new UserError("Сервис анализа прервал ответ. Попробуйте ещё раз."); }
           if (d.content) out += d.content;
         }
         if (Date.now() - last > 1000) { last = Date.now(); await send("progress", { chars: out.length }); }
@@ -157,13 +169,16 @@ async function analyze(req: Request, env: Env, ctx: ExecutionContext): Promise<R
       await send("status", { stage: "parse", message: "Собираю отчёт…" });
       let report: unknown;
       try { report = extractJson(out); } catch {
-        console.error("bad model output", out.length, out.slice(-500));
-        throw new Error("Не удалось разобрать ответ модели. Попробуйте ещё раз.");
+        console.error("bad model output", out.length);
+        throw new UserError("Не удалось разобрать ответ модели. Попробуйте ещё раз.");
       }
-      await send("report", report);
+      await send("report", coerce(SCHEMA as object, report));
     } catch (e) {
-      await send("error", { message: (e as Error).message || "Неизвестная ошибка" }).catch(() => {});
+      if (!(e instanceof UserError)) console.error("analyze failed", (e as Error)?.name, String((e as Error)?.message || "").slice(0, 200));
+      const message = e instanceof UserError ? e.message : "Проверка прервалась. Попробуйте ещё раз.";
+      await send("error", { message }).catch(() => {});
     } finally {
+      await reader?.cancel().catch(() => {});
       await writer.close().catch(() => {});
     }
   };
@@ -178,6 +193,11 @@ export default {
     const url = new URL(req.url);
     const p = url.pathname;
     if (!p.startsWith("/api/")) return env.ASSETS.fetch(req);
+    if (req.method === "POST") {
+      const origin = req.headers.get("origin");
+      if (origin && !ALLOWED_ORIGINS.includes(origin)) return json({ error: "Запрос с чужого сайта" }, 403);
+      if (!origin && req.headers.get("sec-fetch-site") === "cross-site") return json({ error: "Запрос с чужого сайта" }, 403);
+    }
 
     if (p === "/api/session" && req.method === "GET") {
       const label = await sessionLabel(req, env);
@@ -186,6 +206,8 @@ export default {
     if (p === "/api/login" && req.method === "POST") {
       if (env.LOGIN_LIMITER && !(await env.LOGIN_LIMITER.limit({ key: clientIp(req) })).success)
         return json({ error: "Слишком много попыток, подождите минуту" }, 429);
+      if (!(req.headers.get("content-type") || "").startsWith("application/json") || Number(req.headers.get("content-length") || "0") > 2048)
+        return json({ error: "Неверный запрос" }, 400);
       const body = (await req.json().catch(() => ({}))) as { password?: string };
       const label = await matchPassword(parsePasswords(env.PASSWORDS), String(body.password || ""));
       if (!label) {

@@ -154,8 +154,8 @@
     clearReport();
     abortRun();
     await logout();
-    setWho('');
-    show('login');
+    // Reload drops the rendered report, chosen file and notes from memory.
+    location.replace(location.pathname + (MOCK ? location.search : ''));
   });
 
   /* ---------------- upload form ---------------- */
@@ -471,7 +471,7 @@
 
   function metaRow(label, value, wide) {
     if (!str(value)) return null;
-    return el(`div.meta__row${wide ? '.meta__row--wide' : ''}`, el('dt', label), el('dd', value));
+    return el(`div.meta__row${wide ? '.meta__row--wide' : ''}`, el('dt', label), el('dd', str(value)));
   }
 
   function renderReport(r) {
